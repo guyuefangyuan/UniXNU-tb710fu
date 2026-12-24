@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
+#include <dlfcn.h>
 
 struct DecodeCounts {
     atomic_uint pictures;
@@ -30,7 +31,9 @@ static void picture(void *context, void *sample, OSStatus status, VTDecodeInfoFl
         uint_fast64_t zero = 0;
         atomic_compare_exchange_strong(&counts->first_ns, &zero, now);
         atomic_store(&counts->last_ns, now);
-        atomic_store(&counts->format, CVPixelBufferGetPixelFormatType(image));
+        typedef OSType (*cv_get_fmt_fn)(CVPixelBufferRef);
+        cv_get_fmt_fn get_fmt = (cv_get_fmt_fn)dlsym(RTLD_DEFAULT, "CVPixelBufferGetPixelFormatType");
+        atomic_store(&counts->format, get_fmt ? (unsigned int)get_fmt(image) : 0u);
         atomic_fetch_add_explicit(&counts->pictures, 1u, memory_order_relaxed);
     }
 }
